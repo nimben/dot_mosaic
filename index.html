@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DotMosaic Studio</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #0a0a0a;
+            --sidebar-bg: #161616;
+            --accent: #3b82f6; /* Modern Blue */
+            --card-bg: #222222;
+            --text-main: #e5e7eb;
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            background: var(--bg-dark); color: var(--text-main);
+            font-family: 'Inter', sans-serif; overflow: hidden;
+        }
+
+        .app-container { display: flex; height: 100vh; }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: 320px; background: var(--sidebar-bg);
+            padding: 24px; border-right: 1px solid #333;
+            display: flex; flex-direction: column; gap: 20px;
+        }
+
+        h2 { font-size: 1.2rem; margin-top: 0; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+
+        .control-block {
+            background: var(--card-bg); padding: 16px;
+            border-radius: 12px; border: 1px solid #333;
+        }
+
+        label { display: block; font-size: 0.85rem; margin-bottom: 8px; color: #9ca3af; }
+
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--accent); }
+
+        select, .file-input {
+            width: 100%; padding: 8px; background: #333;
+            border: none; color: white; border-radius: 6px; cursor: pointer;
+        }
+
+        .primary-btn {
+            background: var(--accent); color: white; border: none;
+            padding: 12px; border-radius: 8px; font-weight: 600;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: 0.2s; margin-top: auto;
+        }
+
+        .primary-btn:hover { background: #2563eb; transform: translateY(-2px); }
+
+        /* --- VIEWPORT --- */
+        .viewport {
+            flex-grow: 1; display: flex; align-items: center; justify-content: center;
+            background-image: radial-gradient(#222 1px, transparent 1px);
+            background-size: 20px 20px; 
+            padding: 40px; overflow: auto;
+        }
+
+        canvas {
+            max-width: 100%; max-height: 100%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8); border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <aside class="sidebar">
+        <h2><i data-lucide="palette"></i> DotMosaic Studio</h2>
+
+        <div class="control-block">
+            <label><i data-lucide="image"></i> 1. Choose Image</label>
+            <input type="file" id="upload" class="file-input" accept="image/*">
+        </div>
+
+        <div class="control-block">
+            <label><i data-lucide="settings-2"></i> 2. Dot Size</label>
+            <input type="range" id="sizeRange" min="4" max="60" value="12">
+        </div >
+
+        <div class="control-block">
+            <label><i data-lucide="shapes"></i> 3. Shape Style</label>
+            <select id="shapeType">
+                <option value="circle">Perfect Circles</option>
+                <option value="square">Modern Squares</option>
+            </select>
+        </div>
+
+        <button id="downloadBtn" class="primary-btn">
+            <i data-lucide="download"></i> Download Art
+        </button>
+    </aside>
+
+    <main class="viewport">
+        <canvas id="canvas"></canvas>
+    </main>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    const upload = document.getElementById('upload');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const sizeRange = document.getElementById('sizeRange');
+    const shapeType = document.getElementById('shapeType');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    let img = new Image();
+
+    upload.addEventListener('change', (e) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(e.target.files[0]);
+    });
+
+    img.onload = drawMosaic;
+    sizeRange.addEventListener('input', drawMosaic);
+    shapeType.addEventListener('change', drawMosaic);
+
+    function drawMosaic() {
+        if (!img.src) return;
+
+        canvas.width = img.width;
+        canvas.height = img.height;
+
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const step = parseInt(sizeRange.value);
+        const mode = shapeType.value;
+
+        for (let y = 0; y < canvas.height; y += step) {
+            for (let x = 0; x < canvas.width; x += step) {
+                const i = (y * canvas.width + x) * 4;
+                
+                ctx.fillStyle = `rgb(${data[i]}, ${data[i+1]}, ${data[i+2]})`;
+                ctx.beginPath();
+
+                if (mode === 'circle') {
+                    ctx.arc(x, y, step / 2.2, 0, Math.PI * 2);
+                } else {
+                    ctx.rect(x - step/2, y - step/2, step * 0.9, step * 0.9);
+                }
+                ctx.fill();
+            }
+        }
+    }
+
+    downloadBtn.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = 'dot-mosaic-art.png';
+        link.href = canvas.toDataURL();
+        link.click();
+    });
+</script>
+
+</body>
+</html>
